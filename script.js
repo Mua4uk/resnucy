@@ -10,7 +10,7 @@ let st = {
   reviews: [],
   photos: []
 };
-let sel = null, taps = 0, tapT = null, folder = "", lbList = [], lbI = 0, rating = 5, loaded = false;
+let sel = null, taps = 0, tapT = null, folder = "", lbList = [], lbI = 0, rating = 5;
 let zoomed = false, lastTap = 0, panX = 0, panY = 0, drag = false, moved = false, sx = 0, sy = 0;
 
 const $ = id => document.getElementById(id);
@@ -48,15 +48,14 @@ async function pull() {
       headers: { apikey: KEY, Authorization: "Bearer " + KEY },
       cache: "no-store"
     });
-    if (!r.ok) { loaded = true; return; }
+    if (!r.ok) return;
     const rows = await r.json();
-    loaded = true;
     const d = rows.at(0)?.content;
     if (!d || !d.masterInfo) return;
     st = { masterInfo: d.masterInfo, prices: d.prices || [], slots: d.slots || [], reviews: d.reviews || [], photos: d.photos || [] };
     cache(); draw();
     if ($("admin").style.display === "block") drawAdmin();
-  } catch (e) { loaded = true; }
+  } catch (e) {}
 }
 
 async function push() {
@@ -237,5 +236,3 @@ $("b-photo").onclick = async () => {
 };
 
 drawStars(); draw(); pull(); setInterval(pull, 20000);
-
-
