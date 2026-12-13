@@ -186,7 +186,7 @@ button:hover { background: #b8256e; }
 .dark { background: #333; margin-top: 16px; }
 .sm { width: auto; padding: 5px 8px; font-size: 12px; margin: 0; }
 .red { background: #dc3545; }
-.yel { background: #866d22; color: #000; }
+.yel { background: #ff0707; color: #000; }
 
 .arow {
     display: flex;
