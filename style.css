@@ -137,6 +137,29 @@ h3 { color: #b8256e; margin: 12px 0 6px; }
 
 .rev-top span { color: #888; font-size: 12px; }
 
+.stars {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin: 10px 0 4px;
+}
+
+.star {
+    width: auto;
+    padding: 4px 6px;
+    margin: 0;
+    background: none;
+    border: none;
+    color: #ddd;
+    font-size: 32px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.star.on { color: #ffb400; }
+.star:hover { background: none; transform: scale(1.15); }
+.rev-stars { color: #ffb400; letter-spacing: 1px; margin-left: 6px; }
+
 input, textarea, select, button {
     width: 100%;
     padding: 10px;
