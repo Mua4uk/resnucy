@@ -4,7 +4,7 @@ const EJ = ["https://api", "emailjs.com", "api/v1.0/email/send"].join("/");
 const EJ_K = "bPhnl3PZqIoNpZ0qL", EJ_S = "service_fwvmzps", EJ_T = "template_qmdgnpi";
 
 let st = {
-  masterInfo: { master: "Загрузка...", address: "", phone: "" },
+  masterInfo: { master: "Света (сертифицированный лэшмейкер)", address: "ул. Будённого, д. 67, кв.", phone: "+7 (961) 440-21-37" },
   prices: [],
   slots: [],
   reviews: [],
@@ -16,7 +16,7 @@ let zoomed = false, lastTap = 0, panX = 0, panY = 0, drag = false, moved = false
 const $ = id => document.getElementById(id);
 const mk = (t, c, x, v) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; if (v != null) e.value = v; return e; };
 const cache = () => { try { localStorage.setItem("lash_v6", JSON.stringify(st)); } catch (e) {} };
-try { const c = JSON.parse(localStorage.getItem("lash_v6")); if (c && c.masterInfo && c.masterInfo.master !== "Загрузка...") st = Object.assign({}, st, c); } catch (e) {}
+try { const c = JSON.parse(localStorage.getItem("lash_v6")); if (c && c.masterInfo) st = Object.assign({}, st, c); } catch (e) {}
 
 const fNames = () => st.prices.map(p => p.name);
 const inFolder = () => st.photos.filter(p => (p.folder || fNames().at(0) || "") === folder);
@@ -44,24 +44,28 @@ const closeLb = () => { drag = false; $("lb-img").classList.remove("drag"); setZ
 
 async function pull() {
   try {
-    const r = await fetch(SB + "/rest/v1/lash_data?id=eq.1&select=content&t=" + Date.now(), { headers: { apikey: KEY, Authorization: "Bearer " + KEY } });
-    if (!r.ok) return;
+    const r = await fetch(SB + "/rest/v1/lash_data?id=eq.1&select=content", {
+      headers: { apikey: KEY, Authorization: "Bearer " + KEY },
+      cache: "no-store"
+    });
+    if (!r.ok) { loaded = true; return; }
     const rows = await r.json();
+    loaded = true;
     const d = rows.at(0)?.content;
     if (!d || !d.masterInfo) return;
     st = { masterInfo: d.masterInfo, prices: d.prices || [], slots: d.slots || [], reviews: d.reviews || [], photos: d.photos || [] };
-    loaded = true;
     cache(); draw();
     if ($("admin").style.display === "block") drawAdmin();
-  } catch (e) {}
+  } catch (e) { loaded = true; }
 }
 
 async function push() {
-  if (!loaded) { await pull(); if (!loaded) return alert("Подождите, данные ещё загружаются из облака!"); }
   cache(); draw();
   try {
     const r = await fetch(SB + "/rest/v1/lash_data?id=eq.1", {
-      method: "PATCH", headers: { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json" }, body: JSON.stringify({ content: st })
+      method: "PATCH",
+      headers: { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ content: st })
     });
     if (!r.ok) alert("Ошибка базы: " + r.status);
   } catch (e) { alert("Ошибка сети"); }
@@ -119,7 +123,6 @@ function draw() {
     top.append(left, mk("span", "", r.date)); c.append(top, mk("div", "", r.text)); rEl.append(c);
   });
 }
-
 function drawAdmin() {
   $("e-master").value = st.masterInfo.master || ""; $("e-addr").value = st.masterInfo.address || ""; $("e-phone").value = st.masterInfo.phone || "";
   const ap = $("a-prices"); ap.innerHTML = "";
@@ -171,10 +174,10 @@ function drawAdmin() {
 const shrink = f => new Promise((ok, err) => {
   const im = new Image(), u = URL.createObjectURL(f);
   im.onload = () => {
-    const k = Math.min(1, 900 / Math.max(im.width, im.height)), cv = mk("canvas");
+    const k = Math.min(1, 700 / Math.max(im.width, im.height)), cv = mk("canvas");
     cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k);
     cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height);
-    URL.revokeObjectURL(u); ok(cv.toDataURL("image/jpeg", 0.72));
+    URL.revokeObjectURL(u); ok(cv.toDataURL("image/jpeg", 0.65));
   };
   im.onerror = err; im.src = u;
 });
@@ -233,5 +236,6 @@ $("b-photo").onclick = async () => {
   folder = fl; $("n-file").value = ""; $("n-cap").value = ""; await push(); drawAdmin();
 };
 
-drawStars(); draw(); pull(); setInterval(pull, 10000);
+drawStars(); draw(); pull(); setInterval(pull, 20000);
+
 
