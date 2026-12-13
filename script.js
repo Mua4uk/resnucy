@@ -4,19 +4,19 @@ const EJ = ["https://api", "emailjs.com", "api/v1.0/email/send"].join("/");
 const EJ_K = "bPhnl3PZqIoNpZ0qL", EJ_S = "service_fwvmzps", EJ_T = "template_qmdgnpi";
 
 let st = {
-  masterInfo: { master: "Света (сертифицированный лэшмейкер)", address: "ул. Будённого, д. 67, кв.", phone: "+7 (961) 440-21-37" },
-  prices: [{ id: 1, name: "Наращивание", price: "-₽" }, { id: 2, name: "Ламинирование", price: "-₽" }, { id: 3, name: "Коррекция", price: "-₽" }, { id: 4, name: "Окрашивание", price: "-₽" }],
-  slots: [{ id: 1, date: "2026-12-12", time: "10:00", client: "" }],
-  reviews: [{ id: 1, name: "Екатерина", date: "05.12.2026", text: "Реснички держатся идеально! Спасибо!", stars: 5 }],
+  masterInfo: { master: "Загрузка...", address: "", phone: "" },
+  prices: [],
+  slots: [],
+  reviews: [],
   photos: []
 };
-let sel = null, taps = 0, tapT = null, folder = "", lbList = [], lbI = 0, rating = 5;
+let sel = null, taps = 0, tapT = null, folder = "", lbList = [], lbI = 0, rating = 5, loaded = false;
 let zoomed = false, lastTap = 0, panX = 0, panY = 0, drag = false, moved = false, sx = 0, sy = 0;
 
 const $ = id => document.getElementById(id);
 const mk = (t, c, x, v) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; if (v != null) e.value = v; return e; };
-const cache = () => { try { localStorage.setItem("lash_v5", JSON.stringify(st)); } catch (e) {} };
-try { const c = JSON.parse(localStorage.getItem("lash_v5")); if (c && c.masterInfo) st = Object.assign({}, st, c); } catch (e) {}
+const cache = () => { try { localStorage.setItem("lash_v6", JSON.stringify(st)); } catch (e) {} };
+try { const c = JSON.parse(localStorage.getItem("lash_v6")); if (c && c.masterInfo && c.masterInfo.master !== "Загрузка...") st = Object.assign({}, st, c); } catch (e) {}
 
 const fNames = () => st.prices.map(p => p.name);
 const inFolder = () => st.photos.filter(p => (p.folder || fNames().at(0) || "") === folder);
@@ -44,18 +44,20 @@ const closeLb = () => { drag = false; $("lb-img").classList.remove("drag"); setZ
 
 async function pull() {
   try {
-    const r = await fetch(SB + "/rest/v1/lash_data?id=eq.1&select=content", { headers: { apikey: KEY, Authorization: "Bearer " + KEY } });
+    const r = await fetch(SB + "/rest/v1/lash_data?id=eq.1&select=content&t=" + Date.now(), { headers: { apikey: KEY, Authorization: "Bearer " + KEY } });
     if (!r.ok) return;
     const rows = await r.json();
     const d = rows.at(0)?.content;
-    if (!d || !d.masterInfo) return push();
+    if (!d || !d.masterInfo) return;
     st = { masterInfo: d.masterInfo, prices: d.prices || [], slots: d.slots || [], reviews: d.reviews || [], photos: d.photos || [] };
+    loaded = true;
     cache(); draw();
     if ($("admin").style.display === "block") drawAdmin();
   } catch (e) {}
 }
 
 async function push() {
+  if (!loaded) { await pull(); if (!loaded) return alert("Подождите, данные ещё загружаются из облака!"); }
   cache(); draw();
   try {
     const r = await fetch(SB + "/rest/v1/lash_data?id=eq.1", {
@@ -117,6 +119,7 @@ function draw() {
     top.append(left, mk("span", "", r.date)); c.append(top, mk("div", "", r.text)); rEl.append(c);
   });
 }
+
 function drawAdmin() {
   $("e-master").value = st.masterInfo.master || ""; $("e-addr").value = st.masterInfo.address || ""; $("e-phone").value = st.masterInfo.phone || "";
   const ap = $("a-prices"); ap.innerHTML = "";
@@ -231,3 +234,4 @@ $("b-photo").onclick = async () => {
 };
 
 drawStars(); draw(); pull(); setInterval(pull, 10000);
+
