@@ -3,6 +3,9 @@ const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZi
 const EJ = ["https://api", "emailjs.com", "api/v1.0/email/send"].join("/");
 const EJ_K = "bPhnl3PZqIoNpZ0qL", EJ_S = "service_fwvmzps", EJ_T = "template_qmdgnpi";
 
+const isLocal = ["localhost", "127.0.0.1", ""].includes(location.hostname) || location.protocol === "file:";
+const CACHE_KEY = isLocal ? "lash_test_local" : "lash_v6";
+
 let st = {
   masterInfo: { master: "Света (сертифицированный лэшмейкер)", address: "ул. Будённого, д. 67, кв.", phone: "+7 (961) 440-21-37" },
   prices: [],
@@ -15,14 +18,28 @@ let zoomed = false, lastTap = 0, panX = 0, panY = 0, drag = false, moved = false
 
 const $ = id => document.getElementById(id);
 const mk = (t, c, x, v) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; if (v != null) e.value = v; return e; };
-const cache = () => { try { localStorage.setItem("lash_v6", JSON.stringify(st)); } catch (e) {} };
-try { const c = JSON.parse(localStorage.getItem("lash_v6")); if (c && c.masterInfo) st = Object.assign({}, st, c); } catch (e) {}
+const cache = () => { try { localStorage.setItem(CACHE_KEY, JSON.stringify(st)); } catch (e) {} };
+try { const c = JSON.parse(localStorage.getItem(CACHE_KEY)); if (c && c.masterInfo) st = Object.assign({}, st, c); } catch (e) {}
 
 const fNames = () => st.prices.map(p => p.name);
 const inFolder = () => st.photos.filter(p => (p.folder || fNames().at(0) || "") === folder);
 const btn = (t, c, f) => { const b = mk("button", "sm " + c, t); b.type = "button"; b.onclick = f; return b; };
 const drop = (k, id) => async () => { if (!confirm("Удалить?")) return; st[k] = st[k].filter(x => x.id !== id); await push(); drawAdmin(); };
 const starsStr = n => { const k = Math.max(1, Math.min(5, Number(n) || 5)); return "★".repeat(k) + "☆".repeat(5 - k); };
+
+function autoGrow(el) {
+  if (!el) return;
+  el.style.height = "auto";
+  el.style.height = el.scrollHeight + "px";
+}
+
+function revWord(n) {
+  const m = n % 100, k = n % 10;
+  if (m >= 11 && m <= 19) return "отзывов";
+  if (k === 1) return "отзыв";
+  if (k >= 2 && k <= 4) return "отзыва";
+  return "отзывов";
+}
 
 function drawStars() {
   const box = $("r-stars"); if (!box) return; box.innerHTML = "";
@@ -42,7 +59,8 @@ function applyPan() {
 function setZoom(on) { zoomed = on; if (!on) { panX = 0; panY = 0; } $("lb-img").classList.toggle("zoom", on); applyPan(); }
 const closeLb = () => { drag = false; $("lb-img").classList.remove("drag"); setZoom(false); $("lb").classList.remove("on"); };
 
-async function pull() {
+async function pull(force) {
+  if (isLocal && !force && localStorage.getItem(CACHE_KEY)) return;
   try {
     const r = await fetch(SB + "/rest/v1/lash_data?id=eq.1&select=content", {
       headers: { apikey: KEY, Authorization: "Bearer " + KEY },
@@ -60,6 +78,7 @@ async function pull() {
 
 async function push() {
   cache(); draw();
+  if (isLocal) return;
   try {
     const r = await fetch(SB + "/rest/v1/lash_data?id=eq.1", {
       method: "PATCH",
@@ -80,6 +99,18 @@ function showLb(i) {
 
 function draw() {
   const a = $("about"); a.innerHTML = "";
+  const cnt = st.reviews.length;
+  if (cnt > 0) {
+    const sum = st.reviews.reduce((acc, r) => acc + Math.max(1, Math.min(5, Number(r.stars) || 5)), 0);
+    const avg = (sum / cnt).toFixed(1);
+    const badge = mk("div", "rating-badge");
+    badge.append(mk("span", "star-ico", "★"), document.createTextNode(avg + " "), mk("span", "cnt", `(${cnt} ${revWord(cnt)})`));
+    a.append(badge, mk("br"));
+    if ($("rev-title")) $("rev-title").textContent = `Отзывы · ★ ${avg} (${cnt})`;
+  } else if ($("rev-title")) {
+    $("rev-title").textContent = "Отзывы";
+  }
+
   [["Мастер: ", st.masterInfo.master], ["Где проходит: ", st.masterInfo.address], ["Телефон / Max: ", st.masterInfo.phone]].forEach((x, i) => {
     if (i) a.append(mk("br")); a.append(mk("strong", "", x.at(0)), document.createTextNode(x.at(1) || ""));
   });
@@ -93,8 +124,8 @@ function draw() {
   if (!names.includes(folder)) folder = names.at(0) || "";
   const fl = $("folders"); fl.innerHTML = "";
   names.forEach(n => {
-    const cnt = st.photos.filter(p => (p.folder || names.at(0) || "") === n).length;
-    const b = mk("button", "fbtn" + (n === folder ? " on" : ""), `${n} (${cnt})`);
+    const c = st.photos.filter(p => (p.folder || names.at(0) || "") === n).length;
+    const b = mk("button", "fbtn" + (n === folder ? " on" : ""), `${n} (${c})`);
     b.type = "button"; b.onclick = () => { folder = n; draw(); }; fl.append(b);
   });
 
@@ -181,6 +212,7 @@ const shrink = f => new Promise((ok, err) => {
   im.onerror = err; im.src = u;
 });
 
+$("r-text").oninput = () => autoGrow($("r-text"));
 $("b-works").onclick = () => { const w = $("works"); w.style.display = w.style.display === "none" ? "block" : "none"; };
 $("b-cancel").onclick = () => { $("modal").style.display = "none"; };
 $("b-exit").onclick = () => { $("admin").style.display = "none"; };
@@ -212,17 +244,20 @@ $("b-book").onclick = async () => {
   if (!s || s.client) { alert("Это время уже заняли!"); $("modal").style.display = "none"; return; }
   s.client = name + " (" + phone + ")" + (srv ? " · " + srv : "");
   await push();
-  fetch(EJ, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ service_id: EJ_S, template_id: EJ_T, user_id: EJ_K, template_params: { date: s.date, time: s.time, name, phone, service: srv } })
-  }).catch(() => {});
-  alert("Вы успешно записаны!"); $("c-name").value = ""; $("c-phone").value = ""; $("modal").style.display = "none";
+  if (!isLocal) {
+    fetch(EJ, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ service_id: EJ_S, template_id: EJ_T, user_id: EJ_K, template_params: { date: s.date, time: s.time, name, phone, service: srv } })
+    }).catch(() => {});
+  }
+  alert(isLocal ? "Тестовая запись сохранена локально!" : "Вы успешно записаны!");
+  $("c-name").value = ""; $("c-phone").value = ""; $("modal").style.display = "none";
 };
 $("b-rev").onclick = async () => {
   const name = $("r-name").value.trim(), text = $("r-text").value.trim();
   if (!name || !text) return alert("Укажите имя и текст отзыва!");
   await pull(); st.reviews.unshift({ id: Date.now(), name, date: new Date().toLocaleDateString("ru-RU"), text, stars: rating });
-  await push(); $("r-name").value = ""; $("r-text").value = ""; rating = 5; drawStars(); alert("Спасибо за отзыв!");
+  await push(); $("r-name").value = ""; $("r-text").value = ""; autoGrow($("r-text")); rating = 5; drawStars(); alert("Спасибо за отзыв!");
 };
 $("b-info").onclick = async () => { st.masterInfo = { master: $("e-master").value.trim(), address: $("e-addr").value.trim(), phone: $("e-phone").value.trim() }; await push(); alert("Сохранено!"); };
 $("b-price").onclick = async () => { const name = $("n-srv").value.trim(), price = $("n-prc").value.trim(); if (!name || !price) return alert("Заполните поля!"); st.prices.push({ id: Date.now(), name, price }); $("n-srv").value = ""; $("n-prc").value = ""; await push(); drawAdmin(); };
@@ -235,4 +270,4 @@ $("b-photo").onclick = async () => {
   folder = fl; $("n-file").value = ""; $("n-cap").value = ""; await push(); drawAdmin();
 };
 
-drawStars(); draw(); pull(); setInterval(pull, 20000);
+drawStars(); draw(); pull(true); setInterval(pull, 20000);
