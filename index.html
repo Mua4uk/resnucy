@@ -4,9 +4,24 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Наращивание ресниц | Запись онлайн</title>
-    <link rel="stylesheet" href="style.css?v=17">
+    <link rel="stylesheet" href="style.css?v=25">
 </head>
 <body>
+<div class="intro" id="intro">
+    <svg class="intro-eye" viewBox="0 0 140 90" fill="none">
+        <path class="lash l1" d="M35 44 C26 30, 18 24, 12 22"/>
+        <path class="lash l2" d="M50 37 C44 20, 38 14, 32 10"/>
+        <path class="lash l3" d="M70 34 C70 16, 70 10, 70 5"/>
+        <path class="lash l4" d="M90 37 C96 20, 102 14, 108 10"/>
+        <path class="lash l5" d="M105 44 C114 30, 122 24, 128 22"/>
+        <path class="lid" d="M18 52 Q70 16 122 52 Q70 76 18 52 Z"/>
+        <circle class="iris" cx="70" cy="48" r="11"/>
+        <circle class="glint" cx="74" cy="44" r="3"/>
+    </svg>
+    <div class="intro-title">Студия взгляда</div>
+    <div class="intro-sub">Идеальные реснички для вас ✨</div>
+</div>
+
 <div class="box">
     <h1>Студия взгляда</h1>
     <div class="about" id="about"></div>
@@ -15,13 +30,21 @@
         <h2 id="secret">Цены на услуги</h2>
         <button type="button" class="pill" id="b-works">Фото работ</button>
     </div>
+    <div class="pass-box" id="pass-box" style="display:none">
+        <input type="password" id="pass-inp" inputmode="numeric" placeholder="Пароль мастера">
+        <button type="button" class="sm" id="b-pass-ok">Войти</button>
+        <button type="button" class="sm gray" id="b-pass-no">Отмена</button>
+    </div>
     <div id="works" style="display:none">
         <div class="folders" id="folders"></div>
         <div class="gallery" id="gal"></div>
     </div>
     <div id="prices"></div>
 
-    <h2>Свободные окошки</h2>
+    <div class="head">
+        <h2>Свободные окошки</h2>
+        <button type="button" class="pill" id="b-free">Только свободные</button>
+    </div>
     <div class="slots" id="slots"></div>
 
     <div class="panel" id="modal">
@@ -34,7 +57,7 @@
     </div>
 
     <hr>
-    <h2 id="rev-title">Отзывы</h2>
+    <h2>Отзывы</h2>
     <div id="revs"></div>
     <div class="rate-row">
         <span>Ваша оценка:</span>
@@ -43,9 +66,15 @@
     <input id="r-name" placeholder="Ваше имя *">
     <textarea id="r-text" rows="2" placeholder="Ваш отзыв..."></textarea>
     <button type="button" id="b-rev">Опубликовать отзыв</button>
+</div>
 
-    <div class="panel" id="admin">
-        <h2>Панель мастера</h2>
+<div class="adm-wrap" id="admin">
+    <div class="adm-win">
+        <div class="adm-top">
+            <h2>Панель мастера</h2>
+            <button type="button" class="sm gray" id="b-exit-top">×</button>
+        </div>
+
         <h3>1. Мастер и адрес</h3>
         <input id="e-master" placeholder="Мастер">
         <input id="e-addr" placeholder="Где проходит услуга">
@@ -62,8 +91,8 @@
 
         <hr><h3>3. Расписание</h3>
         <div class="row2">
-            <input id="n-date" type="date">
-            <input id="n-time" type="time">
+            <input id="n-date" type="text" inputmode="numeric" maxlength="8" placeholder="дд/мм/гг">
+            <input id="n-time" type="text" inputmode="numeric" maxlength="5" placeholder="14:30">
         </div>
         <button type="button" id="b-slot">+ Добавить окошко</button>
         <div id="a-slots"></div>
@@ -90,6 +119,8 @@
     <div class="lb-cap" id="lb-cap"></div>
 </div>
 
-<script src="script.js?v=17"></script>
+<div class="toast" id="toast"></div>
+
+<script src="script.js?v=25"></script>
 </body>
 </html>
