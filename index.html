@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Наращивание ресниц | Запись онлайн</title>
-    <link rel="stylesheet" href="style.css?v=25">
+    <link rel="stylesheet" href="style.css?v=27">
 </head>
 <body>
 <div class="intro" id="intro">
@@ -24,6 +24,7 @@
 
 <div class="box">
     <h1>Студия взгляда</h1>
+    <div id="my-book"></div>
     <div class="about" id="about"></div>
 
     <div class="head">
@@ -91,10 +92,21 @@
 
         <hr><h3>3. Расписание</h3>
         <div class="row2">
-            <input id="n-date" type="text" inputmode="numeric" maxlength="8" placeholder="дд/мм/гг">
+            <input id="n-date" type="text" inputmode="numeric" maxlength="10" placeholder="дд/мм/гггг">
             <input id="n-time" type="text" inputmode="numeric" maxlength="5" placeholder="14:30">
         </div>
+        <div class="q-times" id="q-times">
+            <button type="button" class="fbtn" data-t="10:00">+ 10:00</button>
+            <button type="button" class="fbtn" data-t="12:00">+ 12:00</button>
+            <button type="button" class="fbtn" data-t="14:00">+ 14:00</button>
+            <button type="button" class="fbtn" data-t="16:00">+ 16:00</button>
+            <button type="button" class="fbtn" data-t="18:00">+ 18:00</button>
+        </div>
         <button type="button" id="b-slot">+ Добавить окошко</button>
+        <div class="adm-sub">
+            <span>Список окошек</span>
+            <button type="button" class="sm gray" id="b-clean-old">Очистить старые</button>
+        </div>
         <div id="a-slots"></div>
 
         <hr><h3>4. Отзывы</h3>
@@ -121,6 +133,6 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="script.js?v=25"></script>
+<script src="script.js?v=27"></script>
 </body>
 </html>

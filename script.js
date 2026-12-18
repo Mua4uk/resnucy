@@ -29,20 +29,20 @@ try { const c = JSON.parse(localStorage.getItem(CACHE_KEY)); if (c && c.masterIn
   setTimeout(() => { el.classList.add("hide"); setTimeout(() => el.remove(), 700); }, 2600);
 })();
 
-const fmtDate = d => { const p = (d || "").split("-"); return p.length === 3 ? `${p.at(2)}/${p.at(1)}/${p.at(0).slice(2)}` : (d || ""); };
+const fmtDate = d => { const p = (d || "").split("-"); return p.length === 3 ? `${p.at(2)}/${p.at(1)}/${p.at(0)}` : (d || ""); };
 const fmtTime = t => (t || "").slice(0, 5);
 
 function maskDate(el) {
-  const d = el.value.replace(/\D/g, "").slice(0, 6);
+  const d = el.value.replace(/\D/g, "").slice(0, 8);
   if (d.length > 4) el.value = `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}`;
   else if (d.length > 2) el.value = `${d.slice(0, 2)}/${d.slice(2)}`;
   else el.value = d;
 }
 
 function parseDate(v) {
-  const m = (v || "").trim().match(/^(\d{2})\/(\d{2})\/(\d{2}|\d{4})$/);
+  const m = (v || "").trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
   if (!m) return "";
-  const dd = Number(m.at(1)), mm = Number(m.at(2)), yy = Number(m.at(3).length === 2 ? "20" + m.at(3) : m.at(3));
+  const dd = Number(m.at(1)), mm = Number(m.at(2)), yy = Number(m.at(3));
   if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return "";
   const dt = new Date(yy, mm - 1, dd);
   if (dt.getFullYear() !== yy || dt.getMonth() !== mm - 1 || dt.getDate() !== dd) return "";
@@ -75,6 +75,29 @@ function saveClient(name, phone) {
     const prev = JSON.parse(localStorage.getItem("lash_client") || "{}");
     localStorage.setItem("lash_client", JSON.stringify({ name: name || prev.name || "", phone: phone || prev.phone || "" }));
   } catch (e) {}
+}
+
+function addCalendar(s, srv) {
+  const p = (s.date || "").split("-").map(Number), t = fmtTime(s.time).split(":").map(Number);
+  if (p.length !== 3 || t.length !== 2) return;
+  const stDt = new Date(p.at(0), p.at(1) - 1, p.at(2), t.at(0), t.at(1));
+  const enDt = new Date(stDt.getTime() + 2 * 3600 * 1000);
+  const pad = n => String(n).padStart(2, "0");
+  const stamp = d => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
+  const title = "Реснички" + (srv ? ": " + srv : "");
+  const loc = st.masterInfo.address || "";
+  const ics = [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VEVENT",
+    "DTSTART:" + stamp(stDt), "DTEND:" + stamp(enDt),
+    "SUMMARY:" + title, "LOCATION:" + loc,
+    "BEGIN:VALARM", "TRIGGER:-PT2H", "ACTION:DISPLAY", "DESCRIPTION:Напоминание о записи", "END:VALARM",
+    "END:VEVENT", "END:VCALENDAR"
+  ].join("\r\n");
+  const a = mk("a");
+  a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar;charset=utf-8" }));
+  a.download = "zapis.ics";
+  document.body.append(a); a.click(); a.remove();
+  note("Файл календаря скачан");
 }
 
 function note(msg) {
@@ -151,7 +174,6 @@ function applyPan() {
 
 function setZoom(on) { zoomed = on; if (!on) { panX = 0; panY = 0; } $("lb-img").classList.toggle("zoom", on); applyPan(); }
 const closeLb = () => { drag = false; $("lb-img").classList.remove("drag"); setZoom(false); $("lb").classList.remove("on"); };
-
 async function pull(force) {
   if (isLocal && !force && localStorage.getItem(CACHE_KEY)) return;
   try {
@@ -190,7 +212,25 @@ function showLb(i) {
   $("lb").classList.add("on");
 }
 
+function drawMyBook() {
+  const box = $("my-book"); if (!box) return; box.innerHTML = "";
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem("lash_my_book")); } catch (e) {}
+  if (!saved || !saved.id) return;
+  const s = st.slots.find(x => x.id === saved.id);
+  if (!s || !s.client || !isFutureSlot(s)) {
+    try { localStorage.removeItem("lash_my_book"); } catch (e) {}
+    return;
+  }
+  const card = mk("div", "my-book"), txt = mk("div");
+  txt.append(mk("strong", "", "Вы записаны: "), document.createTextNode(`${fmtDate(s.date)} в ${fmtTime(s.time)}`));
+  if (saved.srv) txt.append(mk("br"), mk("small", "", "Услуга: " + saved.srv));
+  card.append(txt, btn("+ В календарь", "", () => addCalendar(s, saved.srv)));
+  box.append(card);
+}
+
 function draw() {
+  drawMyBook();
   const a = $("about"); a.innerHTML = "";
   const cnt = st.reviews.length;
   if (cnt > 0) {
@@ -295,16 +335,16 @@ function drawAdmin() {
   });
 
   const as = $("a-slots"); as.innerHTML = "";
-  st.slots.forEach(s => {
+  st.slots.slice().sort((x, y) => (x.date + fmtTime(x.time)).localeCompare(y.date + fmtTime(y.time))).forEach(s => {
     if (editSlotId === s.id && editSlotMode === "time") {
       const r = mk("div", "arow edit-row");
       const inD = mk("input", "", "", fmtDate(s.date)), inT = mk("input", "", "", fmtTime(s.time));
-      inD.type = "text"; inD.inputMode = "numeric"; inD.maxLength = 8; inD.placeholder = "дд/мм/гг"; inD.style.width = "92px"; inD.oninput = () => maskDate(inD);
+      inD.type = "text"; inD.inputMode = "numeric"; inD.maxLength = 10; inD.placeholder = "дд/мм/гггг"; inD.style.width = "108px"; inD.oninput = () => maskDate(inD);
       inT.type = "text"; inT.inputMode = "numeric"; inT.maxLength = 5; inT.placeholder = "14:30"; inT.style.width = "76px"; inT.oninput = () => maskTime(inT);
       r.append(inD, inT,
         btn("ОК", "yel", async () => {
           const dt = parseDate(inD.value), tm = parseTime(inT.value);
-          if (!dt || !tm) return note("Введите дату (25/12/26) и время (14:30)");
+          if (!dt || !tm) return note("Введите дату (25/12/2026) и время (14:30)");
           s.date = dt; s.time = tm;
           editSlotId = null; await push(); drawAdmin(); note("Обновлено");
         }),
@@ -369,6 +409,22 @@ function checkPass() {
   } else { note("Неверный пароль"); }
 }
 
+async function addSlotVal(timeVal) {
+  const date = parseDate($("n-date").value), time = parseTime(timeVal);
+  if (!date || !time) return note("Введите дату (дд/мм/гггг) и время!");
+  if (st.slots.some(x => x.date === date && fmtTime(x.time) === time)) return note("Это окошко уже есть");
+  st.slots.push({ id: Date.now() + Math.floor(Math.random() * 1000), date, time, client: "" });
+  await push(); drawAdmin(); note("Добавлено: " + fmtDate(date) + " " + time);
+}
+
+$("q-times").onclick = e => { const b = e.target.closest("[data-t]"); if (b) addSlotVal(b.dataset.t); };
+$("b-clean-old").onclick = async () => {
+  const before = st.slots.length;
+  st.slots = st.slots.filter(isFutureSlot);
+  const removed = before - st.slots.length;
+  if (!removed) return note("Старых окошек нет");
+  await push(); drawAdmin(); note("Удалено старых: " + removed);
+};
 $("n-date").oninput = () => maskDate($("n-date"));
 $("n-time").oninput = () => maskTime($("n-time"));
 $("r-text").oninput = () => autoGrow($("r-text"));
@@ -415,6 +471,7 @@ $("b-book").onclick = async () => {
   const s = st.slots.find(x => x.id === sel);
   if (!s || s.client) { note("Это время уже заняли!"); $("modal").style.display = "none"; return; }
   s.client = name + " (" + phone + ")" + (srv ? " · " + srv : "");
+  try { localStorage.setItem("lash_my_book", JSON.stringify({ id: s.id, srv })); } catch (e) {}
   await push();
   if (!isLocal) {
     fetch(EJ, {
@@ -434,12 +491,7 @@ $("b-rev").onclick = async () => {
 };
 $("b-info").onclick = async () => { st.masterInfo = { master: $("e-master").value.trim(), address: $("e-addr").value.trim(), phone: $("e-phone").value.trim() }; await push(); note("Сохранено!"); };
 $("b-price").onclick = async () => { const name = $("n-srv").value.trim(), price = $("n-prc").value.trim(); if (!name || !price) return note("Заполните поля!"); st.prices.push({ id: Date.now(), name, price }); $("n-srv").value = ""; $("n-prc").value = ""; await push(); drawAdmin(); note("Услуга добавлена"); };
-$("b-slot").onclick = async () => {
-  const date = parseDate($("n-date").value), time = parseTime($("n-time").value);
-  if (!date || !time) return note("Введите дату (25/12/26) и время (14:30)!");
-  st.slots.push({ id: Date.now(), date, time, client: "" });
-  $("n-time").value = ""; await push(); drawAdmin(); note("Окошко добавлено");
-};
+$("b-slot").onclick = async () => { await addSlotVal($("n-time").value); $("n-time").value = ""; };
 $("b-photo").onclick = async () => {
   const f = $("n-file").files.item(0);
   if (!f) return note("Выберите фото!");
