@@ -2,10 +2,7 @@ const GH_U = "Mua4uk";
 const GH_R = "resnucy";
 const GH_F = "data.json";
 const GH_T = ["github_pat_11CXJBQ5Q06EY4U0Z8b6Nf", "G9amOA69t42aZ3juKriig5wOb1BNSKOAdfm4BFzgpZEZCLYT64Hspii62G3"].join("_");
-const GH_API = `https://github.com{GH_U}/${GH_R}/contents/${GH_F}`;
-
-const VK_T = "vk1.a.QKF1Cy08uVk_S2KdBObLTT7GCNZ-yH9oYXwVyIVVaLhAmjlfMl8Arfn-7H5ULjJe0XNf3LITmWw4MvXuvjHZ7eIINtS8zTklWtWRddjCcmUGvGoFaZOaXnCHZfFWrLB8vWiruSil1j0pWGp8XKVpJzfI-X5yYoxNZTp_JvjNb-eddCMwwi56gSUbKC243rKdgzDqAkc4CPVunEVm6mbEuw";
-const VK_IDS = ["755466158", "1100655292"];
+const GH_API = ["https://api", "github.com", `repos/${GH_U}/${GH_R}/contents/${GH_F}`].join(".");
 
 const isLocal = ["localhost", "127.0.0.1", ""].includes(location.hostname) || location.protocol === "file:";
 const CACHE_KEY = isLocal ? "lash_test_local" : "lash_v6";
@@ -15,7 +12,8 @@ let st = {
   prices: [],
   slots: [],
   reviews: [],
-  photos: []
+  photos: [],
+  lastNotify: null
 };
 let sel = null, taps = 0, tapT = null, folder = "", lbList = [], lbI = 0, rating = 5, toastT = null;
 let onlyFree = false, editPriceId = null, editSlotId = null, editSlotMode = "", lastSnap = "";
@@ -48,38 +46,9 @@ const fromB64 = b64 => {
   setTimeout(() => { el.classList.add("hide"); setTimeout(() => el.remove(), 450); }, 1350);
 })();
 
-function sendOneVK(uid, text, host) {
-  const cb = "vkCb_" + Date.now() + "_" + uid + "_" + Math.floor(Math.random() * 1000);
-  const sc = mk("script");
-  let done = false;
-  const fallback = () => {
-    if (done) return;
-    done = true; delete window[cb]; sc.remove();
-    if (host === "api.vk.ru") sendOneVK(uid, text, "https://vk.com");
-    else note("ВК недоступен: проверь блокировщик рекламы");
-  };
-  const tmr = setTimeout(fallback, 4500);
-  window[cb] = res => {
-    if (done) return;
-    done = true; clearTimeout(tmr); delete window[cb]; sc.remove();
-    if (res && res.error) note("ВК (" + uid + "): " + (res.error.error_msg || "ошибка"));
-  };
-  sc.onerror = () => { clearTimeout(tmr); fallback(); };
-  const p = new URLSearchParams({
-    user_id: uid,
-    random_id: String(Math.floor(Math.random() * 1e9)),
-    message: text,
-    access_token: VK_T,
-    v: "5.199",
-    callback: cb
-  });
-  sc.src = "https://" + host + "/method/messages.send?" + p.toString();
-  document.body.append(sc);
-}
-
 function sendVK(text) {
-  if (isLocal || !text) return;
-  VK_IDS.forEach(uid => sendOneVK(uid, text, "api.vk.ru"));
+  if (!text) return;
+  st.lastNotify = { ts: Date.now(), text };
 }
 
 const fmtDate = d => { const p = (d || "").split("-"); return p.length === 3 ? `${p.at(2)}/${p.at(1)}/${p.at(0)}` : (d || ""); };
@@ -251,7 +220,7 @@ async function pull(force) {
       return;
     }
     if (pushing > 0) return;
-    const next = { masterInfo: d.masterInfo, prices: d.prices || [], slots: d.slots || [], reviews: d.reviews || [], photos: d.photos || [] };
+    const next = { masterInfo: d.masterInfo, prices: d.prices || [], slots: d.slots || [], reviews: d.reviews || [], photos: d.photos || [], lastNotify: d.lastNotify || null };
     const snap = JSON.stringify(next);
     if (!force && snap === lastSnap) return;
     st = next;
@@ -333,8 +302,8 @@ function drawMyBook() {
       s.client = "";
       try { localStorage.removeItem("lash_my_book"); } catch (e) {}
       note("Запись отменена");
-      push(false);
       if (who) sendVK(`❌ Отмена записи!\nДата: ${fmtDate(s.date)} в ${fmtTime(s.time)}\nКлиент: ${who}`);
+      push(false);
     })
   );
   card.append(txt, acts);
@@ -564,14 +533,18 @@ $("n-time").oninput = () => maskTime($("n-time"));
 $("r-text").oninput = () => autoGrow($("r-text"));
 $("b-free").onclick = () => { onlyFree = !onlyFree; drawSlots(); };
 $("b-works").onclick = () => { const w = $("works"); w.style.display = w.style.display === "none" ? "block" : "none"; };
-$("b-cancel").onclick = closeBook; $("b-cancel-top").onclick = closeBook;
+$("b-cancel").onclick = closeBook;
+$("b-cancel-top").onclick = closeBook;
 $("modal").onclick = e => { if (e.target.id === "modal") closeBook(); };
-$("b-exit").onclick = closeAdmin; $("b-exit-top").onclick = closeAdmin;
+$("b-exit").onclick = closeAdmin;
+$("b-exit-top").onclick = closeAdmin;
 $("admin").onclick = e => { if (e.target.id === "admin") closeAdmin(); };
 $("b-pass-ok").onclick = checkPass;
 $("b-pass-no").onclick = () => { $("pass-inp").value = ""; $("pass-box").style.display = "none"; };
 $("pass-inp").onkeydown = e => { if (e.key === "Enter") checkPass(); };
-$("lb-x").onclick = closeLb; $("lb-p").onclick = () => showLb(lbI - 1); $("lb-n").onclick = () => showLb(lbI + 1);
+$("lb-x").onclick = closeLb;
+$("lb-p").onclick = () => showLb(lbI - 1);
+$("lb-n").onclick = () => showLb(lbI + 1);
 $("lb").onclick = e => { if (e.target.id === "lb") closeLb(); };
 
 const img = $("lb-img");
@@ -609,8 +582,8 @@ $("b-book").onclick = () => {
   try { localStorage.setItem("lash_my_book", JSON.stringify({ id: s.id, srv })); } catch (e) {}
   closeBook();
   note(isLocal ? "Тестовая запись сохранена локально!" : "Вы успешно записаны!");
-  push(false);
   sendVK(`✨ Новая запись!\nДата: ${fmtDate(s.date)} в ${fmtTime(s.time)}\nКлиент: ${name} (${phone})\nУслуга: ${srv || "не указана"}`);
+  push(false);
 };
 $("b-rev").onclick = () => {
   const name = $("r-name").value.trim(), text = $("r-text").value.trim();
@@ -619,18 +592,31 @@ $("b-rev").onclick = () => {
   const curRating = rating;
   st.reviews.unshift({ id: Date.now(), name, date: new Date().toLocaleDateString("ru-RU"), text, stars: curRating });
   $("r-text").value = ""; autoGrow($("r-text")); rating = 5; drawStars(); note("Спасибо за отзыв!");
-  push();
   sendVK(`⭐ Новый отзыв (${curRating}/5) от ${name}:\n${text}`);
+  push();
 };
-$("b-info").onclick = () => { st.masterInfo = { master: $("e-master").value.trim(), address: $("e-addr").value.trim(), phone: $("e-phone").value.trim() }; push(); note("Сохранено!"); };
-$("b-price").onclick = () => { const name = $("n-srv").value.trim(), price = $("n-prc").value.trim(); if (!name || !price) return note("Заполните поля!"); st.prices.push({ id: Date.now(), name, price }); $("n-srv").value = ""; $("n-prc").value = ""; push(); drawAdmin(); note("Услуга добавлена"); };
-$("b-slot").onclick = () => { addSlotVal($("n-time").value); $("n-time").value = ""; };
+$("b-info").onclick = () => {
+  st.masterInfo = { master: $("e-master").value.trim(), address: $("e-addr").value.trim(), phone: $("e-phone").value.trim() };
+  push(); note("Сохранено!");
+};
+$("b-price").onclick = () => {
+  const name = $("n-srv").value.trim(), price = $("n-prc").value.trim();
+  if (!name || !price) return note("Заполните поля!");
+  st.prices.push({ id: Date.now(), name, price });
+  $("n-srv").value = ""; $("n-prc").value = "";
+  push(); drawAdmin(); note("Услуга добавлена");
+};
+$("b-slot").onclick = () => {
+  addSlotVal($("n-time").value);
+  $("n-time").value = "";
+};
 $("b-photo").onclick = async () => {
   const f = $("n-file").files.item(0);
   if (!f) return note("Выберите фото!");
   const fl = $("n-folder").value || fNames().at(0) || "";
   st.photos.unshift({ id: Date.now(), folder: fl, src: await shrink(f), caption: $("n-cap").value.trim() });
-  folder = fl; $("n-file").value = ""; $("n-cap").value = ""; push(); drawAdmin(); note("Фото добавлено");
+  folder = fl; $("n-file").value = ""; $("n-cap").value = "";
+  push(); drawAdmin(); note("Фото добавлено");
 };
 
 fillClient(); drawStars(); draw(); pull(true); setInterval(pull, 5000);
