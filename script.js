@@ -48,32 +48,38 @@ const fromB64 = b64 => {
   setTimeout(() => { el.classList.add("hide"); setTimeout(() => el.remove(), 450); }, 1350);
 })();
 
+function sendOneVK(uid, text, host) {
+  const cb = "vkCb_" + Date.now() + "_" + uid + "_" + Math.floor(Math.random() * 1000);
+  const sc = mk("script");
+  let done = false;
+  const fallback = () => {
+    if (done) return;
+    done = true; delete window[cb]; sc.remove();
+    if (host === "api.vk.ru") sendOneVK(uid, text, "https://vk.com");
+    else note("ВК недоступен: проверь блокировщик рекламы");
+  };
+  const tmr = setTimeout(fallback, 4500);
+  window[cb] = res => {
+    if (done) return;
+    done = true; clearTimeout(tmr); delete window[cb]; sc.remove();
+    if (res && res.error) note("ВК (" + uid + "): " + (res.error.error_msg || "ошибка"));
+  };
+  sc.onerror = () => { clearTimeout(tmr); fallback(); };
+  const p = new URLSearchParams({
+    user_id: uid,
+    random_id: String(Math.floor(Math.random() * 1e9)),
+    message: text,
+    access_token: VK_T,
+    v: "5.199",
+    callback: cb
+  });
+  sc.src = "https://" + host + "/method/messages.send?" + p.toString();
+  document.body.append(sc);
+}
+
 function sendVK(text) {
   if (isLocal || !text) return;
-  const api = ["https://api", "vk.com", "method/messages.send?"].join(".");
-  VK_IDS.forEach((uid, idx) => {
-    const cb = "vkCb_" + Date.now() + "_" + idx + "_" + Math.floor(Math.random() * 1000);
-    const sc = mk("script");
-    let done = false;
-    const tmr = setTimeout(() => {
-      if (!done) { delete window[cb]; sc.remove(); note("ВК не ответил за 5 сек"); }
-    }, 5000);
-    window[cb] = res => {
-      done = true; clearTimeout(tmr); delete window[cb]; sc.remove();
-      if (res && res.error) note("ВК (" + uid + "): " + (res.error.error_msg || "ошибка"));
-    };
-    sc.onerror = () => { done = true; clearTimeout(tmr); delete window[cb]; sc.remove(); note("Нет связи с https://vk.com"); };
-    const p = new URLSearchParams({
-      user_id: uid,
-      random_id: String(Math.floor(Math.random() * 1e9)),
-      message: text,
-      access_token: VK_T,
-      v: "5.199",
-      callback: cb
-    });
-    sc.src = api + p.toString();
-    document.body.append(sc);
-  });
+  VK_IDS.forEach(uid => sendOneVK(uid, text, "api.vk.ru"));
 }
 
 const fmtDate = d => { const p = (d || "").split("-"); return p.length === 3 ? `${p.at(2)}/${p.at(1)}/${p.at(0)}` : (d || ""); };
