@@ -14,10 +14,11 @@ jobs:
             const fs = require("fs");
             const d = JSON.parse(fs.readFileSync("data.json", "utf8"));
             const msg = d.lastNotify;
-            if (!msg || Date.now() - msg.ts > 120000) process.exit(0);
+            if (!msg || Date.now() - msg.ts > 180000) process.exit(0);
             const token = "vk1.a.QKF1Cy08uVk_S2KdBObLTT7GCNZ-yH9oYXwVyIVVaLhAmjlfMl8Arfn-7H5ULjJe0XNf3LITmWw4MvXuvjHZ7eIINtS8zTklWtWRddjCcmUGvGoFaZOaXnCHZfFWrLB8vWiruSil1j0pWGp8XKVpJzfI-X5yYoxNZTp_JvjNb-eddCMwwi56gSUbKC243rKdgzDqAkc4CPVunEVm6mbEuw";
+            const url = "https://api." + "https://vk.com";
             Promise.all(["755466158", "1100655292"].map(uid =>
-              fetch("https://vk.com", {
+              fetch(url, {
                 method: "POST",
                 body: new URLSearchParams({
                   user_id: uid,
