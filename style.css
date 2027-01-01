@@ -212,6 +212,34 @@ h3 { color: #b8256e; margin: 12px 0 6px; }
 .pill { padding: 7px 14px; font-size: 14px; }
 .fbtn { padding: 6px 12px; font-size: 13px; }
 .pill:hover, .pill.on, .fbtn:hover, .fbtn.on { background: #d63384; color: #fff; }
+.memo-btn {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #fdf2f6;
+    color: #b8256e;
+    border: 1px solid #f0d0dc;
+    border-radius: 10px;
+    padding: 11px 14px;
+    font-size: 14px;
+    text-align: left;
+}
+
+.memo-btn:hover { background: #ffe3ed; }
+
+.memo-box {
+    background: #fdf2f6;
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-top: 6px;
+    font-size: 13.5px;
+    line-height: 1.55;
+}
+
+.memo-box strong { color: #b8256e; display: block; margin-top: 4px; }
+.memo-box ul { margin: 4px 0 8px; padding-left: 18px; }
+.memo-box li { margin-bottom: 3px; }
+
 .folders, .q-times {
     display: flex;
     gap: 6px;
@@ -279,14 +307,6 @@ h3 { color: #b8256e; margin: 12px 0 6px; }
 .slot:hover { background: #ffe3ed; }
 .slot.busy { background: #eee; border-color: #ccc; color: #888; cursor: not-allowed; }
 
-.panel {
-    display: none;
-    border: 2px solid #d63384;
-    padding: 15px;
-    border-radius: 10px;
-    margin-top: 18px;
-}
-
 .adm-wrap {
     display: none;
     position: fixed;
@@ -309,6 +329,11 @@ h3 { color: #b8256e; margin: 12px 0 6px; }
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
 }
 
+.book-win {
+    max-width: 420px;
+    margin-top: 12vh;
+}
+
 .adm-top {
     display: flex;
     justify-content: space-between;
@@ -316,7 +341,7 @@ h3 { color: #b8256e; margin: 12px 0 6px; }
     margin-bottom: 8px;
 }
 
-.adm-top h2 { margin: 0; }
+.adm-top h2, .adm-top h3 { margin: 0; }
 
 .rev {
     background: #fdf2f6;
@@ -411,6 +436,7 @@ button:hover { background: #b8256e; }
 
 .arow.edit-row { flex-wrap: wrap; }
 .arow.edit-row input { margin: 0; padding: 6px 8px; font-size: 13px; min-width: 0; width: auto; }
+.ph-sel { width: auto; max-width: 145px; padding: 5px 7px; margin: 0; font-size: 12px; }
 
 hr { border: 0; border-top: 1px solid #f0d0dc; margin: 18px 0; }
 

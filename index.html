@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Наращивание ресниц | Запись онлайн</title>
-    <link rel="stylesheet" href="style.css?v=27">
+    <link rel="stylesheet" href="style.css?v=28">
 </head>
 <body>
 <div class="intro" id="intro">
@@ -48,13 +48,25 @@
     </div>
     <div class="slots" id="slots"></div>
 
-    <div class="panel" id="modal">
-        <h3>Запись: <span id="slot-lbl"></span></h3>
-        <select id="c-srv"></select>
-        <input id="c-name" placeholder="Ваше имя">
-        <input id="c-phone" type="tel" placeholder="Телефон">
-        <button type="button" id="b-book">Записаться</button>
-        <button type="button" class="gray" id="b-cancel">Отмена</button>
+    <hr>
+    <button type="button" class="memo-btn" id="b-memo">
+        <span>Памятка клиенту (подготовка и уход)</span>
+        <span id="memo-arr">▾</span>
+    </button>
+    <div class="memo-box" id="memo-box" style="display:none">
+        <strong>Перед процедурой:</strong>
+        <ul>
+            <li>Приходите без туши и жирных кремов на веках.</li>
+            <li>Не завивайте ресницы щипцами за 1–2 дня до визита.</li>
+            <li>Если носите линзы — возьмите с собой контейнер.</li>
+        </ul>
+        <strong>Уход после наращивания:</strong>
+        <ul>
+            <li>Первые 24 часа не мочите ресницы, избегайте бани и сауны.</li>
+            <li>Не трите глаза и не спите лицом в подушку.</li>
+            <li>Не используйте масла и двухфазные средства для снятия макияжа.</li>
+            <li>Аккуратно расчёсывайте реснички сухой щёточкой по утрам.</li>
+        </ul>
     </div>
 
     <hr>
@@ -67,6 +79,20 @@
     <input id="r-name" placeholder="Ваше имя *">
     <textarea id="r-text" rows="2" placeholder="Ваш отзыв..."></textarea>
     <button type="button" id="b-rev">Опубликовать отзыв</button>
+</div>
+
+<div class="adm-wrap" id="modal">
+    <div class="adm-win book-win">
+        <div class="adm-top">
+            <h3>Запись: <span id="slot-lbl"></span></h3>
+            <button type="button" class="sm gray" id="b-cancel-top">×</button>
+        </div>
+        <select id="c-srv"></select>
+        <input id="c-name" placeholder="Ваше имя">
+        <input id="c-phone" type="tel" placeholder="Телефон">
+        <button type="button" id="b-book">Записаться</button>
+        <button type="button" class="gray" id="b-cancel">Отмена</button>
+    </div>
 </div>
 
 <div class="adm-wrap" id="admin">
@@ -133,6 +159,6 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="script.js?v=27"></script>
+<script src="script.js?v=28"></script>
 </body>
 </html>
