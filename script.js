@@ -1,7 +1,7 @@
 const SB = ["https://xhlmxpgurbeamtfyvmbc", "supabase.co"].join(".");
 const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhobG14cGd1cmJlYW10Znl2bWJjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4OTg2MTgsImV4cCI6MjExMjQ3NDYxOH0.t6618V3m7PvqmTOMHItPZIBd37tCMvEfHItzcQ2GaAc";
 const VK_T = "vk1.a.QKF1Cy08uVk_S2KdBObLTT7GCNZ-yH9oYXwVyIVVaLhAmjlfMl8Arfn-7H5ULjJe0XNf3LITmWw4MvXuvjHZ7eIINtS8zTklWtWRddjCcmUGvGoFaZOaXnCHZfFWrLB8vWiruSil1j0pWGp8XKVpJzfI-X5yYoxNZTp_JvjNb-eddCMwwi56gSUbKC243rKdgzDqAkc4CPVunEVm6mbEuw";
-const VK_U = "755466158";"1100655292";
+const VK_U = "755466158,1100655292";
 
 const isLocal = ["localhost", "127.0.0.1", ""].includes(location.hostname) || location.protocol === "file:";
 const CACHE_KEY = isLocal ? "lash_test_local" : "lash_v6";
@@ -14,19 +14,19 @@ let st = {
   photos: []
 };
 let sel = null, taps = 0, tapT = null, folder = "", lbList = [], lbI = 0, rating = 5, toastT = null;
-let onlyFree = false, editPriceId = null, editSlotId = null, editSlotMode = "";
+let onlyFree = false, editPriceId = null, editSlotId = null, editSlotMode = "", lastSnap = "";
 let zoomed = false, lastTap = 0, panX = 0, panY = 0, drag = false, moved = false, sx = 0, sy = 0;
 
 const $ = id => document.getElementById(id);
 const mk = (t, c, x, v) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; if (v != null) e.value = v; return e; };
-const cache = () => { try { localStorage.setItem(CACHE_KEY, JSON.stringify(st)); } catch (e) {} };
-try { const c = JSON.parse(localStorage.getItem(CACHE_KEY)); if (c && c.masterInfo) st = Object.assign({}, st, c); } catch (e) {}
+const cache = () => { try { const s = JSON.stringify(st); lastSnap = s; localStorage.setItem(CACHE_KEY, s); } catch (e) {} };
+try { const raw = localStorage.getItem(CACHE_KEY); const c = JSON.parse(raw); if (c && c.masterInfo) { st = Object.assign({}, st, c); lastSnap = raw; } } catch (e) {}
 
 (function runIntro() {
   const el = $("intro"); if (!el) return;
   if (sessionStorage.getItem("lash_intro_done")) { el.remove(); return; }
   sessionStorage.setItem("lash_intro_done", "1");
-  setTimeout(() => { el.classList.add("hide"); setTimeout(() => el.remove(), 700); }, 2600);
+  setTimeout(() => { el.classList.add("hide"); setTimeout(() => el.remove(), 450); }, 1350);
 })();
 
 function sendVK(text) {
@@ -35,7 +35,7 @@ function sendVK(text) {
   const sc = mk("script");
   window[cb] = () => { delete window[cb]; sc.remove(); };
   const p = new URLSearchParams({
-    user_id: VK_U,
+    user_ids: VK_U,
     random_id: String(Math.floor(Math.random() * 1e9)),
     message: text,
     access_token: VK_T,
@@ -145,9 +145,12 @@ const starsStr = n => { const k = Math.max(1, Math.min(5, Number(n) || 5)); retu
 function drop(k, id, label) {
   const b = mk("button", "sm red", label || "Х");
   b.type = "button";
-  b.onclick = async () => {
+  b.onclick = () => {
     st[k] = st[k].filter(x => x.id !== id);
-    await push(); drawAdmin(); note("Удалено");
+    const row = b.closest(".arow");
+    if (row) row.remove();
+    note("Удалено");
+    push();
   };
   return b;
 }
@@ -192,6 +195,7 @@ function applyPan() {
 function setZoom(on) { zoomed = on; if (!on) { panX = 0; panY = 0; } $("lb-img").classList.toggle("zoom", on); applyPan(); }
 const closeLb = () => { drag = false; $("lb-img").classList.remove("drag"); setZoom(false); $("lb").classList.remove("on"); };
 async function pull(force) {
+  if (!force && document.hidden) return;
   if (isLocal && !force && localStorage.getItem(CACHE_KEY)) return;
   try {
     const r = await fetch(SB + "/rest/v1/lash_data?id=eq.1&select=content", {
@@ -202,7 +206,10 @@ async function pull(force) {
     const rows = await r.json();
     const d = rows.at(0)?.content;
     if (!d || !d.masterInfo) return;
-    st = { masterInfo: d.masterInfo, prices: d.prices || [], slots: d.slots || [], reviews: d.reviews || [], photos: d.photos || [] };
+    const next = { masterInfo: d.masterInfo, prices: d.prices || [], slots: d.slots || [], reviews: d.reviews || [], photos: d.photos || [] };
+    const snap = JSON.stringify(next);
+    if (!force && snap === lastSnap) return;
+    st = next;
     cache(); draw();
     if ($("admin").classList.contains("on") && !editPriceId && !editSlotId) drawAdmin();
   } catch (e) {}
@@ -244,15 +251,13 @@ function drawMyBook() {
   if (saved.srv) txt.append(mk("br"), mk("small", "", "Услуга: " + saved.srv));
   acts.append(
     btn("+ В календарь", "", () => addCalendar(s, saved.srv)),
-    btn("Отменить", "gray", async () => {
-      await pull();
-      const cur = st.slots.find(x => x.id === saved.id);
-      const who = cur ? cur.client : "";
-      if (cur) cur.client = "";
+    btn("Отменить", "gray", () => {
+      const who = s.client;
+      s.client = "";
       try { localStorage.removeItem("lash_my_book"); } catch (e) {}
-      await push();
-      if (cur && who) sendVK(`❌ Отмена записи!\nДата: ${fmtDate(cur.date)} в ${fmtTime(cur.time)}\nКлиент: ${who}`);
       note("Запись отменена");
+      push();
+      if (who) sendVK(`❌ Отмена записи!\nДата: ${fmtDate(s.date)} в ${fmtTime(s.time)}\nКлиент: ${who}`);
     })
   );
   card.append(txt, acts);
@@ -307,7 +312,8 @@ function draw() {
   const g = $("gal"); g.innerHTML = "";
   if (!lbList.length) { const e = mk("p", "", "В этой папке пока нет фото."); e.style.cssText = "grid-column:1/-1;text-align:center;color:#888"; g.append(e); }
   lbList.forEach((p, i) => {
-    const f = mk("figure", "card"), im = mk("img"); im.src = p.src; im.alt = p.caption || folder; im.onclick = () => showLb(i);
+    const f = mk("figure", "card"), im = mk("img");
+    im.loading = "lazy"; im.src = p.src; im.alt = p.caption || folder; im.onclick = () => showLb(i);
     f.append(im, mk("figcaption", "", p.caption || "")); g.append(f);
   });
 
@@ -434,10 +440,10 @@ function drawAdmin() {
 const shrink = f => new Promise((ok, err) => {
   const im = new Image(), u = URL.createObjectURL(f);
   im.onload = () => {
-    const k = Math.min(1, 700 / Math.max(im.width, im.height)), cv = mk("canvas");
+    const k = Math.min(1, 600 / Math.max(im.width, im.height)), cv = mk("canvas");
     cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k);
     cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height);
-    URL.revokeObjectURL(u); ok(cv.toDataURL("image/jpeg", 0.65));
+    URL.revokeObjectURL(u); ok(cv.toDataURL("image/jpeg", 0.6));
   };
   im.onerror = err; im.src = u;
 });
@@ -515,7 +521,7 @@ $("b-book").onclick = async () => {
   const name = $("c-name").value.trim(), phone = $("c-phone").value.trim(), srv = $("c-srv").value;
   if (!name || !phone) return note("Заполните имя и телефон!");
   saveClient(name, phone);
-  await pull();
+  await pull(true);
   const s = st.slots.find(x => x.id === sel);
   if (!s || s.client) { note("Это время уже заняли!"); closeBook(); return; }
   s.client = name + " (" + phone + ")" + (srv ? " · " + srv : "");
@@ -529,7 +535,7 @@ $("b-rev").onclick = async () => {
   const name = $("r-name").value.trim(), text = $("r-text").value.trim();
   if (!name || !text) return note("Укажите имя и текст отзыва!");
   saveClient(name, "");
-  await pull(); st.reviews.unshift({ id: Date.now(), name, date: new Date().toLocaleDateString("ru-RU"), text, stars: rating });
+  await pull(true); st.reviews.unshift({ id: Date.now(), name, date: new Date().toLocaleDateString("ru-RU"), text, stars: rating });
   await push();
   sendVK(`⭐ Новый отзыв (${rating}/5) от ${name}:\n${text}`);
   $("r-text").value = ""; autoGrow($("r-text")); rating = 5; drawStars(); note("Спасибо за отзыв!");
@@ -545,4 +551,4 @@ $("b-photo").onclick = async () => {
   folder = fl; $("n-file").value = ""; $("n-cap").value = ""; await push(); drawAdmin(); note("Фото добавлено");
 };
 
-fillClient(); drawStars(); draw(); pull(true); setInterval(pull, 20000);
+fillClient(); drawStars(); draw(); pull(true); setInterval(pull, 30000);
