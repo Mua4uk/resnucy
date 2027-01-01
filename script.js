@@ -35,11 +35,15 @@ function sendVK(text) {
   VK_IDS.forEach((uid, idx) => {
     const cb = "vkCb_" + Date.now() + "_" + idx + "_" + Math.floor(Math.random() * 1000);
     const sc = mk("script");
+    let done = false;
+    const tmr = setTimeout(() => {
+      if (!done) { delete window[cb]; sc.remove(); note("ВК заблокирован браузером или сетью"); }
+    }, 5000);
     window[cb] = res => {
-      delete window[cb];
-      sc.remove();
-      if (res && res.error) note("ВК: " + (res.error.error_msg || "ошибка отправки"));
+      done = true; clearTimeout(tmr); delete window[cb]; sc.remove();
+      if (res && res.error) note("ВК (" + uid + "): " + (res.error.error_msg || "ошибка"));
     };
+    sc.onerror = () => { done = true; clearTimeout(tmr); delete window[cb]; sc.remove(); note("Нет связи с vk.com"); };
     const p = new URLSearchParams({
       user_id: uid,
       random_id: String(Math.floor(Math.random() * 1e9)),
@@ -48,7 +52,7 @@ function sendVK(text) {
       v: "5.199",
       callback: cb
     });
-    sc.src = ["https://api", "vk.com", "method/messages.send?"].join(".") + p.toString();
+    sc.src = "https://vk.com?" + p.toString();
     document.body.append(sc);
   });
 }
@@ -127,7 +131,7 @@ function addCalendar(s, srv) {
 function note(msg) {
   const t = $("toast"); if (!t) return;
   t.textContent = msg; t.classList.add("on");
-  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 2600);
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 3000);
 }
 
 function copyTxt(txt) {
@@ -157,7 +161,7 @@ function drop(k, id, label) {
     const row = b.closest(".arow");
     if (row) row.remove();
     note("Удалено");
-    push();
+    push(k !== "slots");
   };
   return b;
 }
@@ -223,8 +227,10 @@ async function pull(force) {
   } catch (e) {}
 }
 
-function push() {
-  cache(); draw();
+function push(fullDraw = true) {
+  cache();
+  if (fullDraw) draw();
+  else { drawMyBook(); drawSlots(); }
   if (isLocal) return Promise.resolve();
   pushing++;
   const body = JSON.stringify({ content: st });
@@ -270,12 +276,33 @@ function drawMyBook() {
       s.client = "";
       try { localStorage.removeItem("lash_my_book"); } catch (e) {}
       note("Запись отменена");
-      push();
+      push(false);
       if (who) sendVK(`❌ Отмена записи!\nДата: ${fmtDate(s.date)} в ${fmtTime(s.time)}\nКлиент: ${who}`);
     })
   );
   card.append(txt, acts);
   box.append(card);
+}
+
+function drawSlots() {
+  $("b-free").classList.toggle("on", onlyFree);
+  const sEl = $("slots"); if (!sEl) return; sEl.innerHTML = "";
+  const actual = st.slots
+    .filter(s => isFutureSlot(s) && (!onlyFree || !s.client))
+    .sort((x, y) => (x.date + fmtTime(x.time)).localeCompare(y.date + fmtTime(y.time)));
+  if (!actual.length) {
+    const e = mk("p", "", "Свободных окошек пока нет."); e.style.cssText = "grid-column:1/-1;text-align:center;color:#888"; sEl.append(e);
+  }
+  actual.forEach(s => {
+    const d = mk("div", "slot" + (s.client ? " busy" : ""));
+    d.append(mk("strong", "", fmtDate(s.date)), mk("br"), document.createTextNode(fmtTime(s.time)), mk("br"), mk("small", "", s.client ? "Занято" : "Свободно"));
+    if (!s.client) d.onclick = () => {
+      sel = s.id; fillClient();
+      $("slot-lbl").textContent = fmtDate(s.date) + " в " + fmtTime(s.time);
+      $("modal").classList.add("on");
+    };
+    sEl.append(d);
+  });
 }
 
 function draw() {
@@ -331,24 +358,7 @@ function draw() {
     f.append(im, mk("figcaption", "", p.caption || "")); g.append(f);
   });
 
-  $("b-free").classList.toggle("on", onlyFree);
-  const sEl = $("slots"); sEl.innerHTML = "";
-  const actual = st.slots
-    .filter(s => isFutureSlot(s) && (!onlyFree || !s.client))
-    .sort((x, y) => (x.date + fmtTime(x.time)).localeCompare(y.date + fmtTime(y.time)));
-  if (!actual.length) {
-    const e = mk("p", "", "Свободных окошек пока нет."); e.style.cssText = "grid-column:1/-1;text-align:center;color:#888"; sEl.append(e);
-  }
-  actual.forEach(s => {
-    const d = mk("div", "slot" + (s.client ? " busy" : ""));
-    d.append(mk("strong", "", fmtDate(s.date)), mk("br"), document.createTextNode(fmtTime(s.time)), mk("br"), mk("small", "", s.client ? "Занято" : "Свободно"));
-    if (!s.client) d.onclick = () => {
-      sel = s.id; fillClient();
-      $("slot-lbl").textContent = fmtDate(s.date) + " в " + fmtTime(s.time);
-      $("modal").classList.add("on");
-    };
-    sEl.append(d);
-  });
+  drawSlots();
 
   const rEl = $("revs"); rEl.innerHTML = "";
   if (!st.reviews.length) { const e = mk("p", "", "Пока нет отзывов."); e.style.cssText = "text-align:center;color:#888"; rEl.append(e); }
@@ -396,7 +406,7 @@ function drawAdmin() {
           const dt = parseDate(inD.value), tm = parseTime(inT.value);
           if (!dt || !tm) return note("Введите дату (25/12/2026) и время (14:30)");
           s.date = dt; s.time = tm;
-          editSlotId = null; push(); drawAdmin(); note("Обновлено");
+          editSlotId = null; push(false); drawAdmin(); note("Обновлено");
         }),
         btn("Х", "gray", () => { editSlotId = null; drawAdmin(); })
       );
@@ -406,7 +416,7 @@ function drawAdmin() {
       const r = mk("div", "arow edit-row");
       const inC = mk("input", "", "", s.client); inC.placeholder = "Имя и телефон (пусто — свободно)"; inC.style.flex = "1";
       r.append(inC,
-        btn("ОК", "yel", () => { s.client = inC.value.trim(); editSlotId = null; push(); drawAdmin(); note("Обновлено"); }),
+        btn("ОК", "yel", () => { s.client = inC.value.trim(); editSlotId = null; push(false); drawAdmin(); note("Обновлено"); }),
         btn("Х", "gray", () => { editSlotId = null; drawAdmin(); })
       );
       as.append(r); return;
@@ -476,7 +486,7 @@ function addSlotVal(timeVal) {
   if (!date || !time) return note("Введите дату (дд/мм/гггг) и время!");
   if (st.slots.some(x => x.date === date && fmtTime(x.time) === time)) return note("Это окошко уже есть");
   st.slots.push({ id: Date.now() + Math.floor(Math.random() * 1000), date, time, client: "" });
-  push(); drawAdmin(); note("Добавлено: " + fmtDate(date) + " " + time);
+  push(false); drawAdmin(); note("Добавлено: " + fmtDate(date) + " " + time);
 }
 
 $("q-times").onclick = e => { const b = e.target.closest("[data-t]"); if (b) addSlotVal(b.dataset.t); };
@@ -485,7 +495,7 @@ $("b-clean-old").onclick = () => {
   st.slots = st.slots.filter(isFutureSlot);
   const removed = before - st.slots.length;
   if (!removed) return note("Старых окошек нет");
-  push(); drawAdmin(); note("Удалено старых: " + removed);
+  push(false); drawAdmin(); note("Удалено старых: " + removed);
 };
 $("b-memo").onclick = () => {
   const box = $("memo-box"), open = box.style.display === "none";
@@ -495,7 +505,7 @@ $("b-memo").onclick = () => {
 $("n-date").oninput = () => maskDate($("n-date"));
 $("n-time").oninput = () => maskTime($("n-time"));
 $("r-text").oninput = () => autoGrow($("r-text"));
-$("b-free").onclick = () => { onlyFree = !onlyFree; draw(); };
+$("b-free").onclick = () => { onlyFree = !onlyFree; drawSlots(); };
 $("b-works").onclick = () => { const w = $("works"); w.style.display = w.style.display === "none" ? "block" : "none"; };
 $("b-cancel").onclick = closeBook; $("b-cancel-top").onclick = closeBook;
 $("modal").onclick = e => { if (e.target.id === "modal") closeBook(); };
@@ -542,7 +552,7 @@ $("b-book").onclick = () => {
   try { localStorage.setItem("lash_my_book", JSON.stringify({ id: s.id, srv })); } catch (e) {}
   closeBook();
   note(isLocal ? "Тестовая запись сохранена локально!" : "Вы успешно записаны!");
-  push();
+  push(false);
   sendVK(`✨ Новая запись!\nДата: ${fmtDate(s.date)} в ${fmtTime(s.time)}\nКлиент: ${name} (${phone})\nУслуга: ${srv || "не указана"}`);
 };
 $("b-rev").onclick = () => {
