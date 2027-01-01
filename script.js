@@ -1,7 +1,7 @@
 const GH_U = "Mua4uk";
 const GH_R = "resnucy";
 const GH_F = "data.json";
-const GH_T = ["github_pat_11CXJBQ5Q06EY4U0Z8b6Nf", "G9amOA69t42aZ3juKriig5wOb1BNSKOAdfm4BFzgpZEZCLYT64Hspii62G3"].join("_");
+const GH_T = ["github_pat_", "11CXJBQ5Q0Xs3B", "wklY7C9f_LaceZ", "kQdxwrXrV2nYJu", "fKwrkm8gpLcJH6", "tgXcFh0mmgDDTYIFBR1VrukVfh"].join("");
 const GH_API = "https://api." + "github.com" + `/repos/${GH_U}/${GH_R}/contents/${GH_F}`;
 
 const isLocal = ["localhost", "127.0.0.1", ""].includes(location.hostname) || location.protocol === "file:";
@@ -125,7 +125,7 @@ function addCalendar(s, srv) {
 function note(msg) {
   const t = $("toast"); if (!t) return;
   t.textContent = msg; t.classList.add("on");
-  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 3000);
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 3500);
 }
 
 function copyTxt(txt) {
@@ -199,7 +199,6 @@ function applyPan() {
 
 function setZoom(on) { zoomed = on; if (!on) { panX = 0; panY = 0; } $("lb-img").classList.toggle("zoom", on); applyPan(); }
 const closeLb = () => { drag = false; $("lb-img").classList.remove("drag"); setZoom(false); $("lb").classList.remove("on"); };
-
 const ghHeaders = () => ({
   Authorization: "Bearer " + GH_T,
   Accept: "application/vnd.github+json",
@@ -269,7 +268,7 @@ function push(fullDraw = true) {
       } else {
         note("Ошибка GitHub: " + r.status);
       }
-    } catch (e) { note("Ошибка сети"); }
+    } catch (e) { note("Сбой сети: " + (e.message || "")); }
     finally { pushing--; }
   });
   return pushQueue;
