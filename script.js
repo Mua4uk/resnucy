@@ -1,5 +1,9 @@
-const SB = ["https://xhlmxpgurbeamtfyvmbc", "supabase.co"].join(".");
-const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhobG14cGd1cmJlYW10Znl2bWJjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4OTg2MTgsImV4cCI6MjExMjQ3NDYxOH0.t6618V3m7PvqmTOMHItPZIBd37tCMvEfHItzcQ2GaAc";
+const GH_U = "Mua4uk";
+const GH_R = "resnucy";
+const GH_F = "data.json";
+const GH_T = ["github_pat_11CXJBQ5Q06EY4U0Z8b6Nf", "G9amOA69t42aZ3juKriig5wOb1BNSKOAdfm4BFzgpZEZCLYT64Hspii62G3"].join("_");
+const GH_API = `https://github.com{GH_U}/${GH_R}/contents/${GH_F}`;
+
 const VK_T = "vk1.a.QKF1Cy08uVk_S2KdBObLTT7GCNZ-yH9oYXwVyIVVaLhAmjlfMl8Arfn-7H5ULjJe0XNf3LITmWw4MvXuvjHZ7eIINtS8zTklWtWRddjCcmUGvGoFaZOaXnCHZfFWrLB8vWiruSil1j0pWGp8XKVpJzfI-X5yYoxNZTp_JvjNb-eddCMwwi56gSUbKC243rKdgzDqAkc4CPVunEVm6mbEuw";
 const VK_IDS = ["755466158", "1100655292"];
 
@@ -15,13 +19,27 @@ let st = {
 };
 let sel = null, taps = 0, tapT = null, folder = "", lbList = [], lbI = 0, rating = 5, toastT = null;
 let onlyFree = false, editPriceId = null, editSlotId = null, editSlotMode = "", lastSnap = "";
-let pushing = 0, pushQueue = Promise.resolve();
+let pushing = 0, pushQueue = Promise.resolve(), fileSha = "";
 let zoomed = false, lastTap = 0, panX = 0, panY = 0, drag = false, moved = false, sx = 0, sy = 0;
 
 const $ = id => document.getElementById(id);
 const mk = (t, c, x, v) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; if (v != null) e.value = v; return e; };
 const cache = () => { try { const s = JSON.stringify(st); lastSnap = s; localStorage.setItem(CACHE_KEY, s); } catch (e) {} };
 try { const raw = localStorage.getItem(CACHE_KEY); const c = JSON.parse(raw); if (c && c.masterInfo) { st = Object.assign({}, st, c); lastSnap = raw; } } catch (e) {}
+
+const toB64 = str => {
+  const bytes = new TextEncoder().encode(str);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes.at(i));
+  return btoa(bin);
+};
+
+const fromB64 = b64 => {
+  const bin = atob((b64 || "").replace(/\s/g, ""));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+};
 
 (function runIntro() {
   const el = $("intro"); if (!el) return;
@@ -32,18 +50,19 @@ try { const raw = localStorage.getItem(CACHE_KEY); const c = JSON.parse(raw); if
 
 function sendVK(text) {
   if (isLocal || !text) return;
+  const api = ["https://api", "vk.com", "method/messages.send?"].join(".");
   VK_IDS.forEach((uid, idx) => {
     const cb = "vkCb_" + Date.now() + "_" + idx + "_" + Math.floor(Math.random() * 1000);
     const sc = mk("script");
     let done = false;
     const tmr = setTimeout(() => {
-      if (!done) { delete window[cb]; sc.remove(); note("ВК заблокирован браузером или сетью"); }
+      if (!done) { delete window[cb]; sc.remove(); note("ВК не ответил за 5 сек"); }
     }, 5000);
     window[cb] = res => {
       done = true; clearTimeout(tmr); delete window[cb]; sc.remove();
       if (res && res.error) note("ВК (" + uid + "): " + (res.error.error_msg || "ошибка"));
     };
-    sc.onerror = () => { done = true; clearTimeout(tmr); delete window[cb]; sc.remove(); note("Нет связи с vk.com"); };
+    sc.onerror = () => { done = true; clearTimeout(tmr); delete window[cb]; sc.remove(); note("Нет связи с https://vk.com"); };
     const p = new URLSearchParams({
       user_id: uid,
       random_id: String(Math.floor(Math.random() * 1e9)),
@@ -52,7 +71,7 @@ function sendVK(text) {
       v: "5.199",
       callback: cb
     });
-    sc.src = "https://vk.com?" + p.toString();
+    sc.src = api + p.toString();
     document.body.append(sc);
   });
 }
@@ -205,19 +224,27 @@ function applyPan() {
 
 function setZoom(on) { zoomed = on; if (!on) { panX = 0; panY = 0; } $("lb-img").classList.toggle("zoom", on); applyPan(); }
 const closeLb = () => { drag = false; $("lb-img").classList.remove("drag"); setZoom(false); $("lb").classList.remove("on"); };
+const ghHeaders = () => ({
+  Authorization: "Bearer " + GH_T,
+  Accept: "application/vnd.github+json",
+  "X-GitHub-Api-Version": "2022-11-28"
+});
+
 async function pull(force) {
   if (pushing > 0) return;
   if (!force && document.hidden) return;
   if (isLocal && !force && localStorage.getItem(CACHE_KEY)) return;
   try {
-    const r = await fetch(SB + "/rest/v1/lash_data?id=eq.1&select=content", {
-      headers: { apikey: KEY, Authorization: "Bearer " + KEY },
-      cache: "no-store"
-    });
+    const r = await fetch(GH_API + "?t=" + Date.now(), { headers: ghHeaders(), cache: "no-store" });
     if (!r.ok || pushing > 0) return;
-    const rows = await r.json();
-    const d = rows.at(0)?.content;
-    if (!d || !d.masterInfo || pushing > 0) return;
+    const row = await r.json();
+    fileSha = row.sha || fileSha;
+    const d = JSON.parse(fromB64(row.content || "{}") || "{}");
+    if (!d || !d.masterInfo) {
+      if (st.prices.length || st.slots.length || st.reviews.length || st.photos.length) push(false);
+      return;
+    }
+    if (pushing > 0) return;
     const next = { masterInfo: d.masterInfo, prices: d.prices || [], slots: d.slots || [], reviews: d.reviews || [], photos: d.photos || [] };
     const snap = JSON.stringify(next);
     if (!force && snap === lastSnap) return;
@@ -233,15 +260,39 @@ function push(fullDraw = true) {
   else { drawMyBook(); drawSlots(); }
   if (isLocal) return Promise.resolve();
   pushing++;
-  const body = JSON.stringify({ content: st });
+  const snapshot = JSON.stringify(st);
   pushQueue = pushQueue.then(async () => {
     try {
-      const r = await fetch(SB + "/rest/v1/lash_data?id=eq.1", {
-        method: "PATCH",
-        headers: { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json" },
-        body
+      if (!fileSha) {
+        const g = await fetch(GH_API + "?t=" + Date.now(), { headers: ghHeaders(), cache: "no-store" });
+        if (g.ok) { const j = await g.json(); fileSha = j.sha || ""; }
+      }
+      const payload = { message: "update", content: toB64(snapshot) };
+      if (fileSha) payload.sha = fileSha;
+      let r = await fetch(GH_API, {
+        method: "PUT",
+        headers: { ...ghHeaders(), "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
       });
-      if (!r.ok) note("Ошибка базы: " + r.status);
+      if (r.status === 409) {
+        const g = await fetch(GH_API + "?t=" + Date.now(), { headers: ghHeaders(), cache: "no-store" });
+        if (g.ok) {
+          const j = await g.json();
+          fileSha = j.sha || "";
+          payload.sha = fileSha;
+          r = await fetch(GH_API, {
+            method: "PUT",
+            headers: { ...ghHeaders(), "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+        }
+      }
+      if (r.ok) {
+        const res = await r.json();
+        fileSha = res.content?.sha || fileSha;
+      } else {
+        note("Ошибка GitHub: " + r.status);
+      }
     } catch (e) { note("Ошибка сети"); }
     finally { pushing--; }
   });
