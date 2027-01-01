@@ -16,7 +16,7 @@ jobs:
             const msg = d.lastNotify;
             if (!msg || Date.now() - msg.ts > 180000) process.exit(0);
             const token = "vk1.a.QKF1Cy08uVk_S2KdBObLTT7GCNZ-yH9oYXwVyIVVaLhAmjlfMl8Arfn-7H5ULjJe0XNf3LITmWw4MvXuvjHZ7eIINtS8zTklWtWRddjCcmUGvGoFaZOaXnCHZfFWrLB8vWiruSil1j0pWGp8XKVpJzfI-X5yYoxNZTp_JvjNb-eddCMwwi56gSUbKC243rKdgzDqAkc4CPVunEVm6mbEuw";
-            const url = "https://api." + "https://vk.com";
+            const url = "https://api." + "vk.com" + "/method/messages.send";
             Promise.all(["755466158", "1100655292"].map(uid =>
               fetch(url, {
                 method: "POST",
